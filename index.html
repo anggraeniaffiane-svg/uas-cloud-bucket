@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bucket Storage - Affiane Anggraeni (241011701104)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; display: flex; height: 100vh; background: #f4f7f6; color: #1f2937; }
+    .sidebar {
+      width: 260px; background: #ffffff; border-right: 1px solid #e5e7eb;
+      display: flex; flex-direction: column; padding: 16px;
+    }
+    .brand { font-size: 18px; font-weight: 700; color: #0f766e; margin-bottom: 4px; }
+    .identity { font-size: 11px; color: #6b7280; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
+    .btn {
+      border: none; border-radius: 6px; padding: 9px 12px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .btn-primary { background: #0f766e; color: white; }
+    .btn-primary:hover { background: #115e59; }
+    .btn-outline { background: white; border: 1px solid #d1d5db; color: #374151; }
+    .btn-outline:hover { background: #f9fafb; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fecaca; }
+    .bucket-list { margin-top: 14px; flex: 1; overflow-y: auto; }
+    .bucket-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; font-size: 14px;
+    }
+    .bucket-item:hover { background: #f0fdfa; }
+    .bucket-item.active { background: #ccfbf1; color: #0f766e; font-weight: 600; }
+    .badge { font-size: 12px; color: #6b7280; }
+    .sidebar-footer { font-size: 12px; color: #6b7280; padding-top: 12px; border-top: 1px solid #e5e7eb; }
+
+    .main { flex: 1; display: flex; flex-direction: column; padding: 20px 28px; overflow-y: auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .bucket-title { font-size: 20px; font-weight: 700; color: #0f766e; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .search-input {
+      padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; width: 210px;
+    }
+    .breadcrumb { margin-top: 12px; font-size: 13px; color: #4b5563; }
+    .breadcrumb span { cursor: pointer; color: #0f766e; font-weight: 600; }
+    .breadcrumb span:hover { text-decoration: underline; }
+
+    .dropzone {
+      margin-top: 16px; border: 2px dashed #cbd5e1; border-radius: 8px; padding: 18px;
+      text-align: center; color: #64748b; background: #f8fafc; font-size: 13px; transition: 0.2s;
+    }
+    .dropzone.dragover { border-color: #0f766e; background: #f0fdfa; color: #0f766e; }
+
+    .content-box {
+      margin-top: 16px; background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; min-height: 220px;
+    }
+    .empty { text-align: center; color: #9ca3af; padding: 40px 10px; font-size: 14px; }
+    .item-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 14px;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-name { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .item-meta { font-size: 12px; color: #6b7280; margin-left: 12px; }
+  </style>
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">Bucket Storage</div>
+    <div class="identity">Affiane Anggraeni<br/>NIM: 241011701104</div>
+    <button class="btn btn-primary" onclick="createBucket()">Buat bucket</button>
+    <div class="bucket-list" id="bucketList"></div>
+    <div class="sidebar-footer" id="totalStats">Total terpakai: 0 B di 5 bucket</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="bucket-title" id="currentBucketTitle">bucket-akademik</div>
+      <div class="actions">
+        <input type="text" id="searchInput" class="search-input" placeholder="Cari nama..." oninput="renderContent()" />
+        <button class="btn btn-outline" onclick="createFolder()">Folder baru</button>
+        <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">Unggah file</button>
+        <input type="file" id="fileInput" multiple style="display:none" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" onchange="handleFiles(this.files)" />
+        <button class="btn btn-danger" onclick="deleteBucket()">Hapus bucket</button>
+      </div>
+    </div>
+
+    <div class="breadcrumb" id="breadcrumb"></div>
+
+    <div class="dropzone" id="dropzone">
+      Seret file ke sini untuk mengunggah ke <strong id="dropTarget">bucket-akademik/</strong>
+    </div>
+
+    <div class="content-box" id="contentBox"></div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "uas_bucket_storage_241011701104";
+
+    const defaultData = {
+      "bucket-akademik": { folders: { "Data_Mahasiswa": [], "Data_Nilai": [], "Kartu_Rencana_Studi": [], "Transkrip_Nilai": [] }, files: [] },
+      "bucket-dosen": { folders: { "Data_Dosen": [], "RPS": [], "Materi_Pengajaran": [] }, files: [] },
+      "bucket-materi": { folders: {}, files: [] },
+      "bucket-administrasi": { folders: {}, files: [] },
+      "bucket-arsip": { folders: {}, files: [] }
+    };
+
+    let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData;
+    let currentBucket = Object.keys(data)[0] || null;
+    let currentFolder = null;
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return "0 B";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+    }
+
+    function countFilesInBucket(bName) {
+      const b = data[bName];
+      let count = b.files.length;
+      for (const f in b.folders) count += b.folders[f].length;
+      return count;
+    }
+
+    function renderSidebar() {
+      const list = document.getElementById("bucketList");
+      list.innerHTML = "";
+      let totalBytes = 0;
+      const bucketNames = Object.keys(data);
+
+      bucketNames.forEach(name => {
+        const b = data[name];
+        b.files.forEach(f => totalBytes += f.size);
+        for (const fol in b.folders) b.folders[fol].forEach(f => totalBytes += f.size);
+
+        const div = document.createElement("div");
+        div.className = "bucket-item" + (name === currentBucket ? " active" : "");
+        div.onclick = () => { currentBucket = name; currentFolder = null; render(); };
+        div.innerHTML = `<span>${name}</span><span class="badge">${countFilesInBucket(name)}</span>`;
+        list.appendChild(div);
+      });
+
+      document.getElementById("totalStats").innerText =
+        `Total terpakai: ${formatBytes(totalBytes)} di ${bucketNames.length} bucket`;
+    }
+
+    function renderContent() {
+      const title = document.getElementById("currentBucketTitle");
+      const box = document.getElementById("contentBox");
+      const dropTarget = document.getElementById("dropTarget");
+      const breadcrumb = document.getElementById("breadcrumb");
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      if (!currentBucket || !data[currentBucket]) {
+        title.innerText = "Tidak ada bucket";
+        breadcrumb.innerHTML = "";
+        dropTarget.innerText = "-";
+        box.innerHTML = `<div class="empty">Silakan buat bucket baru terlebih dahulu.</div>`;
+        return;
+      }
+
+      title.innerText = currentBucket;
+      dropTarget.innerText = currentFolder ? `${currentBucket}/${currentFolder}/` : `${currentBucket}/`;
+
+      breadcrumb.innerHTML = `<span onclick="currentFolder=null;render()">${currentBucket}</span>` +
+        (currentFolder ? ` / <strong>${currentFolder}</strong>` : "");
+
+      const b = data[currentBucket];
+      box.innerHTML = "";
+
+      if (query) {
+        const results = [];
+        b.files.forEach(f => {
+          if (f.name.toLowerCase().includes(query)) results.push({ ...f, loc: "/" });
+        });
+        for (const fol in b.folders) {
+          b.folders[fol].forEach(f => {
+            if (f.name.toLowerCase().includes(query)) results.push({ ...f, loc: `/${fol}` });
+          });
+        }
+        if (results.length === 0) {
+          box.innerHTML = `<div class="empty">Tidak ada file yang cocok dengan "${query}".</div>`;
+          return;
+        }
+        results.forEach(f => {
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = `<div class="item-name">📄 ${f.name} <span class="item-meta">(${f.loc})</span></div>
+                           <div class="item-meta">${formatBytes(f.size)}</div>`;
+          box.appendChild(row);
+        });
+        return;
+      }
+
+      let hasItems = false;
+
+      if (!currentFolder) {
+        Object.keys(b.folders).forEach(fol => {
+          hasItems = true;
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = `<div class="item-name" onclick="currentFolder='${fol}';render()">📁 <strong>${fol}</strong></div>
+                           <div><span class="item-meta">${b.folders[fol].length} file</span></div>`;
+          box.appendChild(row);
+        });
+        b.files.forEach((f, idx) => {
+          hasItems = true;
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = `<div class="item-name">📄 ${f.name}</div>
+                           <div><span class="item-meta">${formatBytes(f.size)}</span>
+                           <button class="btn btn-danger" style="padding:4px 8px;margin-left:8px" onclick="deleteFile(${idx})">Hapus</button></div>`;
+          box.appendChild(row);
+        });
+      } else {
+        b.folders[currentFolder].forEach((f, idx) => {
+          hasItems = true;
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = `<div class="item-name">📄 ${f.name}</div>
+                           <div><span class="item-meta">${formatBytes(f.size)}</span>
+                           <button class="btn btn-danger" style="padding:4px 8px;margin-left:8px" onclick="deleteFile(${idx})">Hapus</button></div>`;
+          box.appendChild(row);
+        });
+      }
+
+      if (!hasItems) {
+        box.innerHTML = `<div class="empty">Folder ini kosong. Unggah file atau buat folder baru.</div>`;
+      }
+    }
+
+    function createBucket() {
+      const name = prompt("Masukkan nama bucket baru (contoh: bucket-lab):");
+      if (!name) return;
+      const clean = name.trim().toLowerCase().replace(/\s+/g, "-");
+      if (data[clean]) return alert("Nama bucket sudah ada!");
+      data[clean] = { folders: {}, files: [] };
+      currentBucket = clean;
+      currentFolder = null;
+      saveData();
+      render();
+    }
+
+    function deleteBucket() {
+      if (!currentBucket) return;
+      if (!confirm(`Yakin ingin menghapus bucket "${currentBucket}"?`)) return;
+      delete data[currentBucket];
+      currentBucket = Object.keys(data)[0] || null;
+      currentFolder = null;
+      saveData();
+      render();
+    }
+
+    function createFolder() {
+      if (!currentBucket) return;
+      const name = prompt("Masukkan nama folder baru:");
+      if (!name) return;
+      const clean = name.trim().replace(/\s+/g, "_");
+      if (data[currentBucket].folders[clean]) return alert("Folder sudah ada!");
+      data[currentBucket].folders[clean] = [];
+      saveData();
+      render();
+    }
+
+    function handleFiles(fileList) {
+      if (!currentBucket || !fileList.length) return;
+      const target = currentFolder ? data[currentBucket].folders[currentFolder] : data[currentBucket].files;
+      for (const file of fileList) {
+        target.push({ name: file.name, size: file.size, type: file.type || "Dokumen" });
+      }
+      document.getElementById("fileInput").value = "";
+      saveData();
+      render();
+    }
+
+    function deleteFile(idx) {
+      const target = currentFolder ? data[currentBucket].folders[currentFolder] : data[currentBucket].files;
+      target.splice(idx, 1);
+      saveData();
+      render();
+    }
+
+    const dropzone = document.getElementById("dropzone");
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      handleFiles(e.dataTransfer.files);
+    });
+
+    function render() {
+      renderSidebar();
+      renderContent();
+    }
+    render();
+  </script>
+</body>
+</html>
